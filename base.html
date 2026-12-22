@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123b70">
+  <title>{% block title %}{{ site_name }} — {{ tagline }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('home') }}">
+      {% if site_media and site_media.logo %}
+        <img class="logo" src="{{ site_media.logo }}" alt="Logo">
+      {% else %}
+        <div class="logo">SD</div>
+      {% endif %}
+      <div>
+        <b>{{ site_name }}</b>
+        <small>{{ tagline }}</small>
+      </div>
+    </a>
+    <nav>
+      <a class="nav-btn" href="{{ url_for('home') }}">होम</a>
+      <a class="nav-btn" href="{{ url_for('home') }}#services">सेवाएँ</a>
+      <a class="nav-btn" href="{{ url_for('home') }}#about">About & Contact</a>
+      {% if cust %}
+        <a class="nav-btn primary" href="{{ url_for('customer_dashboard') }}">मेरा डैशबोर्ड</a>
+        <a class="nav-btn" href="{{ url_for('customer_logout') }}">Logout</a>
+      {% else %}
+        <a class="nav-btn" href="{{ url_for('customer_login') }}">Customer Login</a>
+      {% endif %}
+      <a class="nav-btn" href="{{ url_for('login') }}">Admin</a>
+    </nav>
+  </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="flash {{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    {% block body %}{% endblock %}
+  </main>
+
+  <footer>
+    <b>{{ site_name }}</b>
+    <p>{{ tagline }} — सभी सरकारी एवं डिजिटल सेवाओं के लिंक एक ही जगह।</p>
+    <small>आवेदन और भुगतान संबंधित आधिकारिक सरकारी पोर्टल पर ही करें।</small>
+  </footer>
+</body>
+</html>

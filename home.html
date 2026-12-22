@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block body %}
+
+<section class="hero">
+  {% if slider_enabled == '1' and banners %}
+    <div class="slider-wrap" id="heroSlider">
+      {% for b in banners %}
+        <div class="slide-item {% if loop.first %}active{% endif %}">
+          {% if b.link_url %}<a href="{{ b.link_url }}" target="_blank" rel="noopener">{% endif %}
+            <img src="{{ b.image }}" alt="{{ b.title or 'Banner' }}">
+          {% if b.link_url %}</a>{% endif %}
+        </div>
+      {% endfor %}
+      {% if banners|length > 1 %}
+        <div class="slider-dots">
+          {% for b in banners %}
+            <button type="button" class="dot {% if loop.first %}active{% endif %}" onclick="showSlide({{ loop.index0 }})"></button>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% elif media and media.banner %}
+    <img src="{{ media.banner }}" alt="Banner" style="width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin-bottom:16px">
+  {% endif %}
+
+  <div class="hero-top">
+    <div>
+      <span class="eyebrow">{{ tagline }}</span>
+      <h1>सभी सरकारी एवं डिजिटल सेवाएँ,<br>अब एक ही जगह</h1>
+      <p>{{ about }}</p>
+    </div>
+    {% if media and media.profile %}
+      <img class="profile-pic" src="{{ media.profile }}" alt="Profile">
+    {% endif %}
+  </div>
+
+  <form class="search" method="get" action="{{ url_for('home') }}#services">
+    <input name="q" value="{{ q }}" placeholder="सेवा खोजें: आधार मोबाइल लिंक, PAN कार्ड, जाति प्रमाण पत्र, PM-KISAN...">
+    <button type="submit">🔍 सेवा खोजें</button>
+  </form>
+
+  <div class="hero-meta">
+    <b>{{ owner }}</b>{% if address %} · 📍 {{ address }}{% endif %}
+  </div>
+</section>
+
+{% if ads_banner %}
+  <section class="ad-strip">
+    {% for ad in ads_banner %}
+      <a class="ad-box" {% if ad.link_url %}href="{{ ad.link_url }}" target="_blank" rel="noopener"{% endif %}>
+        {% if ad.image %}<img src="{{ ad.image }}" alt="{{ ad.title }}">{% endif %}
+        {% if ad.title %}<b>{{ ad.title }}</b>{% endif %}
+        {% if ad.content %}<p class="muted">{% if ad.is_moving %}<marquee>{{ ad.content }}</marquee>{% else %}{{ ad.content }}{% endif %}</p>{% endif %}
+      </a>
+    {% endfor %}
+  </section>
+{% endif %}
+
+{% if ticker_enabled == '1' and headlines %}
+  <section class="ticker">
+    <b>📢 ताज़ा सूचना:</b>
+    <div class="ticker-track">
+      <div class="{% if ticker_moving == '1' %}ticker-moving{% else %}ticker-static{% endif %}">
+        {% for line in headlines %}
+          <span>{{ line.text }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+{% if notice or notice_image %}
+  <section class="notice">
+    <b>📌 Notice Board (महत्वपूर्ण सूचना)</b>
+    {% if notice %}<p>{{ notice }}</p>{% endif %}
+    {% if notice_image %}<img src="{{ notice_image }}" alt="Notice" style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;margin-top:8px">{% endif %}
+  </section>
+{% endif %}
+
+{% if ads_notice %}
+  <section class="ad-strip">
+    {% for ad in ads_notice %}
+      <a class="ad-box" {% if ad.link_url %}href="{{ ad.link_url }}" target="_blank" rel="noopener"{% endif %}>
+        {% if ad.image %}<img src="{{ ad.image }}" alt="{{ ad.title }}">{% endif %}
+        {% if ad.title %}<b>{{ ad.title }}</b>{% endif %}
+        {% if ad.content %}<p class="muted">{% if ad.is_moving %}<marquee>{{ ad.content }}</marquee>{% else %}{{ ad.content }}{% endif %}</p>{% endif %}
+      </a>
+    {% endfor %}
+  </section>
+{% endif %}
+
+{% if updates %}
+  <section>
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">LATEST UPDATES</span>
+        <h2>नई योजनाएँ · एडमिट कार्ड · रिजल्ट · मार्कशीट</h2>
+      </div>
+    </div>
+    <div class="update-grid">
+      {% for u in updates %}
+        <a class="update-card" href="{{ u.url }}" target="_blank" rel="noopener">
+          {% if u.image %}<img src="{{ u.image }}" alt="{{ u.title }}" style="width:100%;max-height:130px;object-fit:cover;border-radius:8px">{% endif %}
+          <span class="update-tag">{{ u.category }}</span>
+          <b>{{ u.title }}</b>
+          {% if u.details %}<small class="muted">{{ u.details }}</small>{% endif %}
+          <span class="update-open">पोर्टल खोलें ↗</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+{% if not q and not category and popular %}
+  <section>
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">MOST USED</span>
+        <h2>सबसे ज्यादा इस्तेमाल होने वाली सेवाएँ</h2>
+      </div>
+    </div>
+    <div class="tiles">
+      {% for s in popular %}
+        <a class="tile" href="{{ url_for('open_service', sid=s.id) }}" target="_blank" rel="noopener">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="color:#b8892f;font-size:18px">★</span>
+            {% if s.is_paid %}<span class="badge paid">₹{{ s.price|int }}</span>{% else %}<span class="badge free">Free</span>{% endif %}
+          </div>
+          <b>{{ s.title }}</b>
+          <small class="muted">{{ s.description }}</small>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+<section id="services">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">ALL DIGITAL SERVICES</span>
+      <h2>{% if q %}"{{ q }}" के खोज परिणाम ({{ services|length }}){% elif category %}{{ category }}{% else %}सभी सरकारी एवं डिजिटल सेवाएँ{% endif %}</h2>
+    </div>
+    {% if q or category %}<a class="nav-btn" href="{{ url_for('home') }}#services">सभी दिखाएँ</a>{% endif %}
+  </div>
+
+  <div class="chips">
+    <a class="chip {% if not category %}active{% endif %}" href="{{ url_for('home') }}#services">सभी सेवाएँ</a>
+    {% for c in categories %}
+      <a class="chip {% if category == c.name %}active{% endif %}" href="{{ url_for('home', category=c.name) }}#services">{{ c.name }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="service-list">
+    {% for s in services %}
+      {% set wa_msg = (whatsapp_template or 'नमस्ते, मुझे {service} सेवा के बारे में जानकारी चाहिए।')|replace('{service}', s.title) %}
+      <div class="service-card">
+        <a class="service-main" href="{{ url_for('open_service', sid=s.id) }}" target="_blank" rel="noopener">
+          {% if s.icon_url %}
+            <img class="service-icon" src="{{ s.icon_url }}" alt="icon">
+          {% else %}
+            <span class="service-icon">↗</span>
+          {% endif %}
+          <div>
+            <b>{{ s.title }}</b>
+            {% if s.is_paid %}
+              <span class="badge paid">Paid ₹{{ s.price|int }}</span>
+            {% else %}
+              <span class="badge free">Free</span>
+            {% endif %}
+            <p class="muted">{{ s.description }} · <i>{{ s.category }}</i></p>
+          </div>
+        </a>
+        <div class="service-actions">
+          <a class="btn-open" href="{{ url_for('open_service', sid=s.id) }}" target="_blank" rel="noopener">
+            {% if s.is_paid %}शुल्क देखें और खोलें (₹{{ s.price|int }}){% else %}सेवा खोलें ↗{% endif %}
+          </a>
+          {% if whatsapp %}
+            <a class="btn-wa" href="https://wa.me/{{ whatsapp|replace('+','')|replace(' ','') }}?text={{ wa_msg|urlencode }}" target="_blank" rel="noopener">WhatsApp</a>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="panel" style="grid-column:1/-1;text-align:center">
+        <b>कोई सेवा नहीं मिली।</b>
+        <p class="muted">दूसरा शब्द (हिंदी या English में) लिखकर खोजें या नीचे WhatsApp पर संपर्क करें।</p>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section id="about" class="help">
+  <div>
+    <span class="eyebrow">ABOUT US & CONTACT</span>
+    <h2>{{ site_name }} — सहायता केंद्र</h2>
+    <p>{{ about }}</p>
+    <p><b>{{ owner }}</b><br>📍 पता: {{ address }}{% if phone %}<br>📞 संपर्क: {{ phone }}{% endif %}</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    {% if whatsapp %}
+      <a class="button" href="https://wa.me/{{ whatsapp|replace('+','')|replace(' ','') }}" target="_blank">💬 WhatsApp संपर्क</a>
+    {% endif %}
+    {% if phone %}
+      <a class="button secondary" href="tel:{{ phone }}">📞 कॉल करें</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if ai_enabled == '1' %}
+  <button type="button" class="ai-fab" onclick="toggleAI()">🤖 Sandeep AI</button>
+  <div class="ai-box" id="aiBox">
+    <div class="ai-head">
+      <b>🤖 Sandeep AI Assistant</b>
+      <button type="button" onclick="toggleAI()" style="background:none;border:0;color:#fff;font-size:18px;cursor:pointer">✕</button>
+    </div>
+    <div class="ai-msgs" id="aiMsgs">
+      <div class="ai-msg bot">{{ ai_intro }}</div>
+    </div>
+    <form class="ai-form" onsubmit="sendAI(event)">
+      <input id="aiInput" placeholder="अपना सवाल पूछें..." required>
+      <button class="button" type="submit">भेजें</button>
+    </form>
+  </div>
+{% endif %}
+
+<script>
+let curSlide = 0;
+const slides = document.querySelectorAll('.slide-item');
+const dots = document.querySelectorAll('.dot');
+function showSlide(n) {
+  if (!slides.length) return;
+  slides[curSlide].classList.remove('active');
+  if (dots[curSlide]) dots[curSlide].classList.remove('active');
+  curSlide = (n + slides.length) % slides.length;
+  slides[curSlide].classList.add('active');
+  if (dots[curSlide]) dots[curSlide].classList.add('active');
+}
+if (slides.length > 1) setInterval(() => showSlide(curSlide + 1), 4500);
+
+function toggleAI() {
+  const b = document.getElementById('aiBox');
+  b.style.display = (b.style.display === 'block') ? 'none' : 'block';
+}
+async function sendAI(e) {
+  e.preventDefault();
+  const inp = document.getElementById('aiInput');
+  const box = document.getElementById('aiMsgs');
+  const text = inp.value.trim();
+  if (!text) return;
+  box.innerHTML += `<div class="ai-msg user">${text}</div>`;
+  inp.value = '';
+  box.scrollTop = box.scrollHeight;
+  try {
+    const res = await fetch('/api/ai-chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: text})
+    });
+    const data = await res.json();
+    box.innerHTML += `<div class="ai-msg bot">${data.reply}</div>`;
+  } catch (err) {
+    box.innerHTML += `<div class="ai-msg bot">नेटवर्क त्रुटि। कृपया पुनः प्रयास करें।</div>`;
+  }
+  box.scrollTop = box.scrollHeight;
+}
+</script>
+{% endblock %}
