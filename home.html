@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- 1. Main Banner & 2. Notice Board -->
+{% if (cfg.show_banner_section == '1' and banners) or (cfg.show_notice_section == '1' and notices) %}
+<section class="hero-section">
+  {% if cfg.show_banner_section == '1' and banners %}
+    {% for b in banners %}
+      <div class="banner-card">
+        <div>
+          <h2>{{ b.title }}</h2>
+          {% if b.description %}<p>{{ b.description }}</p>{% endif %}
+          {% if b.link_url %}
+            <a href="{{ b.link_url }}" target="_blank" onclick="fetch('/api/banner-click/{{ b.id }}', {method:'POST'})"
+               style="display:inline-block;margin-top:8px;background:#fff;color:#1e3a8a;padding:6px 12px;border-radius:7px;font-size:12.5px;font-weight:700;">
+              अभी देखें →
+            </a>
+          {% endif %}
+        </div>
+        {% if b.image_data %}
+          <img src="{{ b.image_data }}" alt="{{ b.title }}">
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  {% if cfg.show_notice_section == '1' and notices %}
+    {% for n in notices %}
+      <div class="notice-bar">
+        <div>
+          <div>{{ n.title }}</div>
+          {% if n.description %}<div style="font-size:12px;font-weight:400;margin-top:2px;">{{ n.description }}</div>{% endif %}
+        </div>
+        {% if n.link_url %}
+          <a href="{{ n.link_url }}" target="_blank" onclick="fetch('/api/banner-click/{{ n.id }}', {method:'POST'})"
+             style="background:#d97706;color:#fff;padding:5px 10px;border-radius:6px;font-size:12px;white-space:nowrap;">खोलें</a>
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Smart Search & Categories -->
+<div class="search-box-wrap">
+  <div class="search-input-row">
+    <input type="text" id="smartSearchInput" class="search-input"
+           placeholder="🔍 सेवा खोजें (जैसे: आय, जाति, निवास, राशन, किसान, पैन, बिजली बिल...)"
+           oninput="applyServiceFilter()">
+  </div>
+  <div class="cat-pills">
+    <button class="cat-pill active" onclick="filterCategory('ALL', this)">सभी मुख्य सेवाएँ</button>
+    {% for cat in categories %}
+      <button class="cat-pill" onclick="filterCategory('{{ cat }}', this)">{{ cat }}</button>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 3. Recent Used Services (1-line horizontal slider) -->
+{% if cfg.show_recent_section == '1' and recent_svcs %}
+<section class="section-block">
+  <div class="section-header">
+    <h3>🕒 हाल ही में उपयोग की गई सेवाएँ</h3>
+  </div>
+  <div class="h-slider">
+    {% for s in recent_svcs %}
+      {% include "_service_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- 4. Most Popular Services (Natural + Boost Multiplier ranking) -->
+{% if popular_svcs %}
+<section class="section-block">
+  <div class="section-header">
+    <h3>🔥 सबसे लोकप्रिय सेवाएँ (Most Popular)</h3>
+  </div>
+  <div class="service-grid">
+    {% for s in popular_svcs %}
+      {% include "_service_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- 5. Paid / Membership Services (1-line slider — OFF by default until Admin turns ON) -->
+{% if cfg.show_paid_section == '1' and paid_svcs %}
+<section class="section-block">
+  <div class="section-header">
+    <h3>⭐ विशेष / All-in-One मेंबरशिप सेवाएँ</h3>
+    {% if cfg.paid_system_enabled == '1' %}
+      <a href="{{ url_for('membership') }}" style="font-size:12.5px;font-weight:700;color:#b45309;">All-in-One ID लें →</a>
+    {% endif %}
+  </div>
+  <div class="h-slider">
+    {% for s in paid_svcs %}
+      {% include "_service_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- 6. Favorite Services -->
+{% if fav_svcs %}
+<section class="section-block">
+  <div class="section-header">
+    <h3>❤️ आपकी पसंदीदा सेवाएँ (Favorites)</h3>
+  </div>
+  <div class="service-grid">
+    {% for s in fav_svcs %}
+      {% include "_service_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- 7. All Services (Filtered by Home / Category / Search visibility rules) -->
+<section class="section-block">
+  <div class="section-header">
+    <h3>🌐 सभी डिजिटल व सरकारी सेवाएँ</h3>
+  </div>
+  <div class="service-grid" id="allServicesGrid">
+    {% for s in all_svcs %}
+      <div class="service-card"
+           data-search="{{ s.title }} {{ s.subtitle }} {{ s.category }} {{ s.keywords }}"
+           data-cat="{{ s.category }}"
+           data-home="{{ s.show_on_home }}"
+           data-incat="{{ s.show_in_category }}"
+           data-insearch="{{ s.show_in_search }}"
+           style="display: {% if s.show_on_home == 1 %}flex{% else %}none{% endif %};">
+        <div>
+          <div class="card-top">
+            <div class="svc-icon">{{ s.icon }}</div>
+            <button class="fav-btn {% if s.id in fav_ids %}liked{% endif %}" onclick="toggleFav({{ s.id }}, this)" title="पसंदीदा में जोड़ें">
+              {% if s.id in fav_ids %}♥{% else %}♡{% endif %}
+            </button>
+          </div>
+          <div class="svc-title">{{ s.title }}</div>
+          {% if s.subtitle %}<div class="svc-sub">{{ s.subtitle }}</div>{% endif %}
+          <div class="svc-meta">
+            <span class="cat-badge">{{ s.category }}</span>
+            {% if cfg.paid_system_enabled == '1' and s.is_paid == 1 %}
+              <span class="paid-badge">₹{{ s.fee_amount }} / ID</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-open" onclick="openService({{ s.id }}, '{{ s.url }}')">सेवा खोलें →</button>
+          {% if cfg.global_whatsapp_service == '1' or s.show_whatsapp == 1 %}
+            <a class="btn-wa" href="https://wa.me/{{ cfg.whatsapp_number }}?text=नमस्ते, मुझे {{ s.title }} के बारे में जानकारी चाहिए।" target="_blank">WhatsApp</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  <div id="noSearchResult" style="display:none;background:#fff;padding:18px;border-radius:10px;text-align:center;margin-top:10px;color:#64748b;">
+    कोई मिलती-जुलती सेवा नहीं मिली। आप <a href="{{ url_for('about') }}" style="color:#1d4ed8;font-weight:700;">यहाँ नई सेवा जोड़ने का अनुरोध</a> भेज सकते हैं।
+  </div>
+</section>
+
+{% endblock %}

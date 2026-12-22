@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:440px;margin:20px auto;">
+  {% if is_admin_page %}
+    <div class="panel-box">
+      <h2>🔐 संचालक (Admin) लॉगिन</h2>
+      <form method="POST">
+        <div class="form-group">
+          <label>Admin ID / Username</label>
+          <input type="text" name="mobile" required placeholder="Admin ID लिखें">
+        </div>
+        <div class="form-group">
+          <label>पासवर्ड</label>
+          <input type="password" name="password" required placeholder="पासवर्ड लिखें">
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">Admin Dashboard खोलें</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="panel-box">
+      <h2>👤 Customer Login (ग्राहक लॉगिन)</h2>
+      <form method="POST">
+        <input type="hidden" name="action" value="login">
+        <div class="form-group">
+          <label>मोबाइल नंबर</label>
+          <input type="text" name="mobile" required placeholder="10 अंकों का मोबाइल नंबर">
+        </div>
+        <div class="form-group">
+          <label>पासवर्ड</label>
+          <input type="password" name="password" required placeholder="पासवर्ड लिखें">
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">लॉगिन करें</button>
+      </form>
+    </div>
+
+    <div class="panel-box">
+      <h3>🆕 नया ग्राहक खाता बनाएँ (Register)</h3>
+      <form method="POST">
+        <input type="hidden" name="action" value="register">
+        <div class="form-group">
+          <label>पूरा नाम</label>
+          <input type="text" name="name" required placeholder="अपना नाम लिखें">
+        </div>
+        <div class="form-group">
+          <label>मोबाइल नंबर</label>
+          <input type="text" name="mobile" required placeholder="मोबाइल नंबर">
+        </div>
+        <div class="form-group">
+          <label>नया पासवर्ड बनाएँ</label>
+          <input type="password" name="password" required placeholder="पासवर्ड सेट करें">
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;background:#0f766e;">नया खाता बनाएँ</button>
+      </form>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

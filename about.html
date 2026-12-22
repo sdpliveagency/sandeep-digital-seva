@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel-box">
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+    {% if cfg.profile_photo %}
+      <img src="{{ cfg.profile_photo }}" alt="{{ cfg.owner_name }}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid #1d4ed8;">
+    {% endif %}
+    <div>
+      <h2>{{ cfg.site_name }} के बारे में</h2>
+      <p style="font-size:13.5px;color:#475569;">संचालक: <strong>{{ cfg.owner_name }}</strong> | स्थान: ढ़ाढ़वा पंचायत, नवलपुर, योगापट्टी, पश्चिमी चंपारण (बिहार)</p>
+    </div>
+  </div>
+  <p style="margin-top:12px;font-size:14px;color:#1e293b;">{{ cfg.about_text }}</p>
+
+  {% if cfg.show_contact_call == '1' or cfg.show_contact_whatsapp == '1' %}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+      {% if cfg.show_contact_call == '1' %}
+        <a href="tel:{{ cfg.contact_mobile }}" class="btn-primary">📞 सीधा कॉल करें ({{ cfg.contact_mobile }})</a>
+      {% endif %}
+      {% if cfg.show_contact_whatsapp == '1' %}
+        <a href="https://wa.me/{{ cfg.whatsapp_number }}" target="_blank" class="btn-wa" style="padding:10px 16px;font-size:14px;">💬 WhatsApp पर बात करें</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<div class="form-grid">
+  <!-- Box 1: Request New Service -->
+  {% if cfg.show_box_service_req == '1' %}
+  <div class="panel-box">
+    <h3>➕ नई सेवा जोड़ने का अनुरोध</h3>
+    <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;">यदि कोई सरकारी लिंक वेबसाइट पर नहीं है, तो यहाँ लिखें:</p>
+    <form method="POST" action="{{ url_for('submit_feedback') }}">
+      <input type="hidden" name="box_type" value="service_request">
+      <div class="form-group">
+        <label>आपका नाम *</label>
+        <input type="text" name="sender_name" required placeholder="अपना नाम लिखें">
+      </div>
+      <div class="form-group">
+        <label>मोबाइल नंबर *</label>
+        <input type="text" name="sender_mobile" required placeholder="10 अंकों का मोबाइल नंबर">
+      </div>
+      <div class="form-group">
+        <label>सेवा का नाम *</label>
+        <input type="text" name="subject" required placeholder="जैसे: छात्रवृत्ति पोर्टल / नया लिंक">
+      </div>
+      <div class="form-group">
+        <label>वेबसाइट लिंक या विवरण *</label>
+        <textarea name="message" rows="3" required placeholder="लिंक या पूरी जानकारी लिखें..."></textarea>
+      </div>
+      <button type="submit" class="btn-primary">अनुरोध भेजें</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Box 2: Advertise With Us -->
+  {% if cfg.show_box_advertise == '1' %}
+  <div class="panel-box">
+    <h3>📢 विज्ञापन (Advertise) के लिए संपर्क</h3>
+    <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;">अपनी दुकान, कोचिंग या व्यापार का प्रचार बैनर पर लगवाने के लिए भरें:</p>
+    <form method="POST" action="{{ url_for('submit_feedback') }}">
+      <input type="hidden" name="box_type" value="ad_inquiry">
+      <div class="form-group">
+        <label>आपका / दुकान का नाम *</label>
+        <input type="text" name="sender_name" required placeholder="नाम या दुकान का नाम">
+      </div>
+      <div class="form-group">
+        <label>मोबाइल नंबर *</label>
+        <input type="text" name="sender_mobile" required placeholder="संपर्क नंबर">
+      </div>
+      <div class="form-group">
+        <label>विज्ञापन का प्रकार</label>
+        <input type="text" name="subject" placeholder="जैसे: मुख्य बैनर / नोटिस बोर्ड विज्ञापन">
+      </div>
+      <div class="form-group">
+        <label>विज्ञापन का विवरण *</label>
+        <textarea name="message" rows="3" required placeholder="क्या प्रचार करवाना चाहते हैं?"></textarea>
+      </div>
+      <button type="submit" class="btn-primary">विज्ञापन पूछताछ भेजें</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Box 3: General Suggestion -->
+  {% if cfg.show_box_suggestion == '1' %}
+  <div class="panel-box">
+    <h3>💡 सुझाव या शिकायत बॉक्स</h3>
+    <p style="font-size:12.5px;color:#64748b;margin-bottom:10px;">वेबसाइट को बेहतर बनाने के लिए अपना सुझाव दें:</p>
+    <form method="POST" action="{{ url_for('submit_feedback') }}">
+      <input type="hidden" name="box_type" value="suggestion">
+      <div class="form-group">
+        <label>आपका नाम *</label>
+        <input type="text" name="sender_name" required placeholder="अपना नाम">
+      </div>
+      <div class="form-group">
+        <label>मोबाइल नंबर *</label>
+        <input type="text" name="sender_mobile" required placeholder="मोबाइल नंबर">
+      </div>
+      <div class="form-group">
+        <label>विषय</label>
+        <input type="text" name="subject" placeholder="सुझाव का विषय">
+      </div>
+      <div class="form-group">
+        <label>आपका सुझाव *</label>
+        <textarea name="message" rows="3" required placeholder="अपनी बात लिखें..."></textarea>
+      </div>
+      <button type="submit" class="btn-primary">सुझाव भेजें</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
