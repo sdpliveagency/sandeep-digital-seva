@@ -1,0 +1,7 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b70"><title>{% block title %}{{site_name}}{% endblock %}</title>
+<link rel="stylesheet" href="{{url_for('static',filename='style.css')}}"></head>
+<body><header class="top"><div class="brand">{% if site_media and site_media.logo %}<img class="logo" src="{{site_media.logo}}" alt="लोगो" style="width:46px;height:46px;object-fit:contain;border-radius:10px">{% else %}{% if site_media and site_media.logo %}<img class="logo" src="{{site_media.logo}}" alt="लोगो" style="width:46px;height:46px;object-fit:contain;border-radius:10px">{% else %}<div class="logo">SD</div>{% endif %}{% endif %}<div><b>{{site_name}}</b><small>CSC Centre · जनसेवा · डिजिटल सुविधा</small></div></div><nav><a class="admin-link" href="{{url_for('login')}}">Admin Login</a> {% if session.get('customer') %}<a class="admin-link" href="{{url_for('customer_logout')}}">Customer Logout</a>{% else %}<a class="admin-link" href="{{url_for('customer_login')}}">Customer Login</a>{% endif %}</nav></header>
+<main>{% with messages=get_flashed_messages(with_categories=true) %}{% if messages %}{% for cat,msg in messages %}<div class="flash {{cat}}">{{msg}}</div>{% endfor %}{% endif %}{% endwith %}{% block body %}{% endblock %}</main>
+<footer><b>{{site_name}}</b><p>सरकारी सेवाओं के आधिकारिक पोर्टल तक आसान पहुँच।</p><small>सरकारी सेवाओं की फीस और नियम संबंधित विभाग की वेबसाइट से जाँचें।</small></footer>
+</body></html>
