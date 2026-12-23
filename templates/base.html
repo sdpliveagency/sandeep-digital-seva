@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ cfg.site_title }} — {{ cfg.brand_short }}</title>
+  <title>{{ cfg.site_title }} — {{ cfg.brand_short }} Seva</title>
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ cfg.brand_short }} Seva">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/app-icon.png">
+  <link rel="apple-touch-icon" href="/app-icon.png">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -64,7 +70,6 @@
     {% block content %}{% endblock %}
   </main>
 
-  <!-- 5-Tap Secret Control Modal -->
   <div class="modal-backdrop" id="secretAdminModal">
     <div class="modal-card">
       <h3 style="margin-bottom:10px;">🔐 केंद्र संचालक लॉगिन ({{ cfg.brand_short }})</h3>
@@ -123,7 +128,6 @@
       document.documentElement.style.setProperty('--font-scale', currentScale.toFixed(2));
     }
 
-    // 5-Tap Secret Trigger on SDP Logo/Badge
     let brandTapCount = 0;
     let brandTapTimer = null;
     function handleSecretBrandTap() {
