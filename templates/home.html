@@ -8,45 +8,63 @@
 
 {% block content %}
 
-<!-- Main Banner -->
+<!-- Single-Box Auto-Rotating Main Banner (Sabhi Ads 1 hi 1-line box me badalte rahenge) -->
 {% if cfg.banner_show == '1' and banners %}
-  {% for b in banners %}
-    <div class="ticker-box ticker-{{ cfg.banner_height }}" onclick="trackAdClick('banner', {{ b.id }})">
-      {% if b.image_data %}
-        <div class="banner-img-wrap">
-          {% if b.link_url %}<a href="{{ b.link_url }}" target="_blank">{% endif %}
-            <img src="{{ b.image_data }}" alt="Banner">
-          {% if b.link_url %}</a>{% endif %}
-        </div>
-      {% endif %}
-      {% if b.text_content %}
-        {% if cfg.banner_scroll_enabled == '1' %}
-          <div class="marquee-track" style="--speed: {{ cfg.banner_scroll_speed }}s;">
-            <div class="marquee-content">
+  <div id="rotatingBannerBox" class="ticker-box ticker-{{ cfg.banner_height }}" style="position:relative;">
+    {% for b in banners %}
+      <div class="rot-banner-slide"
+           data-ad-id="{{ b.id }}"
+           style="display:{% if loop.first %}block{% else %}none{% endif %};"
+           onclick="trackAdClick('banner', {{ b.id }})">
+        {% if b.image_data %}
+          <div class="banner-img-wrap">
+            {% if b.link_url %}<a href="{{ b.link_url }}" target="_blank">{% endif %}
+              <img src="{{ b.image_data }}" alt="Banner">
+            {% if b.link_url %}</a>{% endif %}
+          </div>
+        {% endif %}
+        {% if b.text_content %}
+          {% if cfg.banner_scroll_enabled == '1' %}
+            <div class="marquee-track" style="--speed: {{ cfg.banner_scroll_speed }}s;">
+              <div class="marquee-content">
+                {% if b.link_url %}<a href="{{ b.link_url }}" target="_blank" style="color:inherit;text-decoration:none;">{{ b.text_content }}</a>{% else %}{{ b.text_content }}{% endif %}
+              </div>
+            </div>
+          {% else %}
+            <div style="font-weight:600; font-size:0.9rem;">
               {% if b.link_url %}<a href="{{ b.link_url }}" target="_blank" style="color:inherit;text-decoration:none;">{{ b.text_content }}</a>{% else %}{{ b.text_content }}{% endif %}
             </div>
-          </div>
-        {% else %}
-          <div style="font-weight:600; font-size:0.9rem;">{{ b.text_content }}</div>
+          {% endif %}
         {% endif %}
-      {% endif %}
-    </div>
-  {% endfor %}
+      </div>
+    {% endfor %}
+    {% if banners|length > 1 %}
+      <span id="bannerCounterBadge" style="position:absolute; right:8px; top:4px; background:rgba(15,23,42,0.72); color:#fff; font-size:0.65rem; padding:1px 6px; border-radius:999px; font-weight:700;">Ad 1/{{ banners|length }}</span>
+    {% endif %}
+  </div>
 {% endif %}
 
-<!-- Notice Board -->
+<!-- Single-Box Auto-Rotating Notice Board (Sabhi Notices 1 hi 1-line patti me badalte rahenge) -->
 {% if cfg.notice_show == '1' and notices %}
-  {% for n in notices %}
-    <div class="ticker-box notice-box ticker-{{ cfg.notice_height }}" onclick="trackAdClick('notice', {{ n.id }})">
-      {% if cfg.notice_scroll_enabled == '1' %}
-        <div class="marquee-track" style="--speed: {{ cfg.notice_scroll_speed }}s;">
-          <div class="marquee-content">📢 {{ n.text_content }}</div>
-        </div>
-      {% else %}
-        <div style="font-weight:600; font-size:0.88rem;">📢 {{ n.text_content }}</div>
-      {% endif %}
-    </div>
-  {% endfor %}
+  <div id="rotatingNoticeBox" class="ticker-box notice-box ticker-{{ cfg.notice_height }}" style="position:relative;">
+    {% for n in notices %}
+      <div class="rot-notice-slide"
+           data-ad-id="{{ n.id }}"
+           style="display:{% if loop.first %}block{% else %}none{% endif %};"
+           onclick="trackAdClick('notice', {{ n.id }})">
+        {% if cfg.notice_scroll_enabled == '1' %}
+          <div class="marquee-track" style="--speed: {{ cfg.notice_scroll_speed }}s;">
+            <div class="marquee-content">📢 {{ n.text_content }}</div>
+          </div>
+        {% else %}
+          <div style="font-weight:600; font-size:0.88rem;">📢 {{ n.text_content }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    {% if notices|length > 1 %}
+      <span id="noticeCounterBadge" style="position:absolute; right:8px; top:4px; background:rgba(180,83,9,0.85); color:#fff; font-size:0.65rem; padding:1px 6px; border-radius:999px; font-weight:700;">1/{{ notices|length }}</span>
+    {% endif %}
+  </div>
 {% endif %}
 
 <!-- Category Filter Bar -->
@@ -307,10 +325,40 @@
   const VISIBLE_ROWS = parseInt("{{ cfg.all_scroll_rows }}") || 4;
   const SCROLL_ENABLED = "{{ cfg.all_scroll_enabled }}" === "1";
   const RECENT_AUTO_SLIDE = "{{ cfg.recent_auto_slide }}" === "1";
+  const BANNER_ROTATE_SEC = Math.max(5, parseInt("{{ cfg.banner_scroll_speed }}") || 12);
+  const NOTICE_ROTATE_SEC = Math.max(5, parseInt("{{ cfg.notice_scroll_speed }}") || 12);
   let currentRecentRange = "{{ default_range }}";
   let selectedCategory = "ALL";
   let currentModalDocsMsg = "";
   let recentPause = false;
+
+  // Auto-Rotate Multiple Banners inside 1 Single Box
+  (function initBannerRotator() {
+    const slides = document.querySelectorAll('.rot-banner-slide');
+    const badge = document.getElementById('bannerCounterBadge');
+    if (slides.length <= 1) return;
+    let idx = 0;
+    setInterval(() => {
+      slides[idx].style.display = 'none';
+      idx = (idx + 1) % slides.length;
+      slides[idx].style.display = 'block';
+      if (badge) badge.innerText = `Ad ${idx + 1}/${slides.length}`;
+    }, BANNER_ROTATE_SEC * 1000);
+  })();
+
+  // Auto-Rotate Multiple Notices inside 1 Single Line
+  (function initNoticeRotator() {
+    const slides = document.querySelectorAll('.rot-notice-slide');
+    const badge = document.getElementById('noticeCounterBadge');
+    if (slides.length <= 1) return;
+    let idx = 0;
+    setInterval(() => {
+      slides[idx].style.display = 'none';
+      idx = (idx + 1) % slides.length;
+      slides[idx].style.display = 'block';
+      if (badge) badge.innerText = `${idx + 1}/${slides.length}`;
+    }, NOTICE_ROTATE_SEC * 1000);
+  })();
 
   function lockExactRowsWindow() {
     const wrap = document.getElementById('allServicesScrollWrap');
@@ -360,7 +408,7 @@
     selectedCategory = cat;
     document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    filterServices();
+        filterServices();
   }
 
   function filterServices() {
