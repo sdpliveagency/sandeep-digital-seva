@@ -1,0 +1,625 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-title">🛠️ एडमिन डैशबोर्ड — {{ cfg.site_title }}</div>
+    <div style="font-size:0.78rem; font-weight:700; color:{% if is_pg_connected %}#15803d{% else %}#b45309{% endif %};">
+      {% if is_pg_connected %}🟢 Permanent PostgreSQL Database Connected{% else %}🟡 SQLite Active (नीचे से Backup डाउनलोड कर सकते हैं){% endif %}
+    </div>
+  </div>
+
+  <!-- 3-Tier Clickable Dashboard Analytics -->
+  <div class="stats-grid">
+    <div class="stat-card" onclick="toggleAnalyticsDetail('viewsDetail')">
+      <div class="stat-label">👁️ वेबसाइट कुल Views (क्लिक करें)</div>
+      <div class="stat-num">{{ total_views }}</div>
+      <div style="font-size:0.78rem; color:#475569;">आज के Views: <strong>{{ today_views }}</strong> • आज Unique: <strong>{{ today_unique }}</strong></div>
+    </div>
+
+    <div class="stat-card" onclick="toggleAnalyticsDetail('servicesDetail')">
+      <div class="stat-label">🖱️ सभी सेवाओं के कुल Clicks (क्लिक करें)</div>
+      <div class="stat-num">{{ total_service_clicks }}</div>
+      <div style="font-size:0.78rem; color:#475569;">कुल लोकप्रियता स्कोर: <strong>{{ total_service_score }}</strong> (हर सेवा का विवरण देखें ▼)</div>
+    </div>
+
+    <div class="stat-card" onclick="toggleAnalyticsDetail('adsDetail')">
+      <div class="stat-label">📢 विज्ञापन / बैनर कुल Views व Clicks</div>
+      <div class="stat-num">{{ total_ad_views }} / {{ total_ad_clicks }}</div>
+      <div style="font-size:0.78rem; color:#475569;">हर विज्ञापन के अलग-अलग Views, Clicks व CTR % देखें ▼</div>
+    </div>
+  </div>
+
+  <div id="viewsDetail" style="display:none; background:#f8fafc; padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid #cbd5e1;">
+    <strong>📊 विज़िटर सारांश:</strong> आज के कुल पेज Views: <strong>{{ today_views }}</strong> | अब तक के कुल Views: <strong>{{ total_views }}</strong> | आज के Unique Visitors: <strong>{{ today_unique }}</strong> | कुल Unique Visitors: <strong>{{ total_unique }}</strong>
+  </div>
+
+  <div id="servicesDetail" style="display:none; background:#f8fafc; padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid #cbd5e1;">
+    <strong style="display:block; margin-bottom:6px;">📋 हर एक सेवा के Clicks और Boost की रिपोर्ट:</strong>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>क्रम</th><th>सेवा का नाम</th><th>असली Clicks</th><th>Admin Boost</th><th>कुल स्कोर</th></tr>
+        </thead>
+        <tbody>
+          {% for s in services %}
+          <tr>
+            <td>{{ s.sort_order }}</td>
+            <td>{{ s.icon }} {{ s.title }}</td>
+            <td><strong>{{ s.real_clicks }}</strong></td>
+            <td>{{ s.boost_clicks }}</td>
+            <td><strong>{{ s.total_score }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="adsDetail" style="display:none; background:#f8fafc; padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid #cbd5e1;">
+    <strong style="display:block; margin-bottom:6px;">📢 हर बैनर और नोटिस के Views, Clicks और CTR %:</strong>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>प्रकार</th><th>विज्ञापन टेक्स्ट</th><th>Views</th><th>Clicks</th><th>CTR %</th></tr>
+        </thead>
+        <tbody>
+          {% for b in banners %}
+          <tr>
+            <td>मुख्य बैनर #{{ b.id }}</td>
+            <td>{{ (b.text_content or 'केवल फोटो बैनर')[:60] }}</td>
+            <td>{{ b.views_count }}</td>
+            <td>{{ b.clicks_count }}</td>
+            <td>{{ "%.1f"|format((b.clicks_count * 100 / b.views_count) if b.views_count else 0) }}%</td>
+          </tr>
+          {% endfor %}
+          {% for n in notices %}
+          <tr>
+            <td>नोटिस #{{ n.id }}</td>
+            <td>{{ n.text_content[:60] }}</td>
+            <td>{{ n.views_count }}</td>
+            <td>{{ n.clicks_count }}</td>
+            <td>{{ "%.1f"|format((n.clicks_count * 100 / n.views_count) if n.views_count else 0) }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 1. Website Layout, 3-10 Box Window Controls, Center Status & Security -->
+<div class="section-card">
+  <div class="section-title" style="margin-bottom:10px;">⚙️ वेबसाइट सेटिंग्स, 3 से 10 बॉक्स कंट्रोल, बैनर व सुरक्षा</div>
+  <form method="POST" action="{{ url_for('admin_save_settings') }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>वेबसाइट का मुख्य नाम</label>
+        <input type="text" name="site_title" class="form-control" value="{{ cfg.site_title }}">
+      </div>
+      <div class="form-group">
+        <label>शॉर्ट ब्रांड नाम (जैसे: SDP)</label>
+        <input type="text" name="brand_short" class="form-control" value="{{ cfg.brand_short }}">
+      </div>
+      <div class="form-group">
+        <label>पता / उप-शीर्षक (Subtitle)</label>
+        <input type="text" name="site_subtitle" class="form-control" value="{{ cfg.site_subtitle }}">
+      </div>
+      <div class="form-group">
+        <label>कार्ड बटन का टेक्स्ट (जैसे: SDP खोलें → या सेवा खोलें →)</label>
+        <input type="text" name="action_btn_text" class="form-control" value="{{ cfg.action_btn_text }}">
+      </div>
+      <div class="form-group">
+        <label>आपका WhatsApp नंबर (ग्राहक संपर्क हेतु)</label>
+        <input type="text" name="admin_whatsapp" class="form-control" value="{{ cfg.admin_whatsapp }}">
+      </div>
+      <div class="form-group">
+        <label>Admin Login ID (मोबाइल / यूजरनेम)</label>
+        <input type="text" name="admin_login_id" class="form-control" value="{{ current_user_phone }}">
+      </div>
+
+      <!-- Left-to-Right Columns & Top-to-Bottom Rows (3 to 10 Full Control) -->
+      <div class="form-group">
+        <label>मोबाइल (बिना Desktop Mode) 1 लाइन में सेवाएँ (1 से 6)</label>
+        <select name="mobile_cols" class="form-control">
+          {% for n in range(1, 7) %}
+            <option value="{{ n }}" {% if cfg.mobile_cols == n|string %}selected{% endif %}>{{ n }} सेवा प्रति लाइन</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>बाएँ से दाएँ (Desktop / Grid) 1 लाइन में सेवाएँ (3 से 10)</label>
+        <select name="desktop_cols" class="form-control">
+          {% for n in range(3, 11) %}
+            <option value="{{ n }}" {% if cfg.desktop_cols == n|string %}selected{% endif %}>{{ n }} सेवा (बाएँ से दाएँ)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>सभी सेवाएँ बॉक्स ऊँचाई — ऊपर से नीचे कितनी लाइन दिखे (3 से 10)</label>
+        <select name="all_scroll_rows" class="form-control">
+          {% for n in range(3, 11) %}
+            <option value="{{ n }}" {% if cfg.all_scroll_rows == n|string %}selected{% endif %}>{{ n }} लाइन दिखे (फिर अंदर स्क्रॉल)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>सभी सेवाएँ लेआउट</label>
+        <select name="all_layout" class="form-control">
+          <option value="grid" {% if cfg.all_layout == 'grid' %}selected{% endif %}>सामान्य ग्रिड + ऊपर-नीचे स्क्रॉल बॉक्स</option>
+          <option value="slider" {% if cfg.all_layout == 'slider' %}selected{% endif %}>दाएँ-बाएँ स्लाइड (Horizontal Slide)</option>
+        </select>
+      </div>
+
+      <!-- Recent Used Controls (4 to 20 items + 3 to 10 visible) -->
+      <div class="form-group">
+        <label>Recent Used लेआउट</label>
+        <select name="recent_layout" class="form-control">
+          <option value="slider" {% if cfg.recent_layout == 'slider' %}selected{% endif %}>दाएँ से बाएँ स्लाइड (Horizontal Slide)</option>
+          <option value="grid" {% if cfg.recent_layout == 'grid' %}selected{% endif %}>सामान्य ग्रिड (Grid)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Recent Used Slide में एक साथ कितनी सेवा दिखे (3 से 10)</label>
+        <select name="recent_slider_cols" class="form-control">
+          {% for n in range(3, 11) %}
+            <option value="{{ n }}" {% if cfg.recent_slider_cols == n|string %}selected{% endif %}>{{ n }} सेवा प्रति स्क्रीन</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Recent Used में कुल कितनी सेवाएँ सेव/स्लाइड हों (4 से 20)</label>
+        <select name="recent_limit" class="form-control">
+          {% for n in range(4, 21) %}
+            <option value="{{ n }}" {% if cfg.recent_limit == n|string %}selected{% endif %}>{{ n }} सेवाएँ तक</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Recent Used डिफ़ॉल्ट समय सीमा</label>
+        <select name="recent_default_range" class="form-control">
+          <option value="24h" {% if cfg.recent_default_range == '24h' %}selected{% endif %}>आज (रात 12 से रात 12 - 24 घंटे)</option>
+          <option value="7d" {% if cfg.recent_default_range == '7d' %}selected{% endif %}>7 दिन</option>
+          <option value="28d" {% if cfg.recent_default_range == '28d' %}selected{% endif %}>28 दिन</option>
+        </select>
+      </div>
+
+      <!-- Most Popular Controls -->
+      <div class="form-group">
+        <label>Most Popular लेआउट</label>
+        <select name="popular_layout" class="form-control">
+          <option value="grid" {% if cfg.popular_layout == 'grid' %}selected{% endif %}>सामान्य ग्रिड (Grid)</option>
+          <option value="slider" {% if cfg.popular_layout == 'slider' %}selected{% endif %}>दाएँ से बाएँ स्लाइड (Horizontal Slide)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Most Popular Slide में एक साथ कितनी सेवा (3 से 10)</label>
+        <select name="popular_slider_cols" class="form-control">
+          {% for n in range(3, 11) %}
+            <option value="{{ n }}" {% if cfg.popular_slider_cols == n|string %}selected{% endif %}>{{ n }} सेवा प्रति स्क्रीन</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Most Popular में कुल कितनी सेवाएँ दिखें (4 से 20)</label>
+        <select name="popular_limit" class="form-control">
+          {% for n in range(4, 21) %}
+            <option value="{{ n }}" {% if cfg.popular_limit == n|string %}selected{% endif %}>{{ n }} सेवाएँ तक</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Banner & Notice Slim/Hide/Speed -->
+      <div class="form-group">
+        <label>मुख्य बैनर की ऊँचाई (पतला / सामान्य)</label>
+        <select name="banner_height" class="form-control">
+          <option value="slim" {% if cfg.banner_height == 'slim' %}selected{% endif %}>बहुत पतला (Slim)</option>
+          <option value="medium" {% if cfg.banner_height == 'medium' %}selected{% endif %}>मध्यम (Medium)</option>
+          <option value="normal" {% if cfg.banner_height == 'normal' %}selected{% endif %}>सामान्य (Normal)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>मुख्य बैनर स्क्रॉल स्पीड (सेकंड - कम = तेज़)</label>
+        <input type="number" name="banner_scroll_speed" class="form-control" value="{{ cfg.banner_scroll_speed }}" min="6" max="60">
+      </div>
+
+      <div class="form-group">
+        <label>नोटिस पट्टी की ऊँचाई (पतला / सामान्य)</label>
+        <select name="notice_height" class="form-control">
+          <option value="slim" {% if cfg.notice_height == 'slim' %}selected{% endif %}>बहुत पतला (Slim)</option>
+          <option value="medium" {% if cfg.notice_height == 'medium' %}selected{% endif %}>मध्यम (Medium)</option>
+          <option value="normal" {% if cfg.notice_height == 'normal' %}selected{% endif %}>सामान्य (Normal)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>नोटिस पट्टी स्क्रॉल स्पीड (सेकंड)</label>
+        <input type="number" name="notice_scroll_speed" class="form-control" value="{{ cfg.notice_scroll_speed }}" min="6" max="60">
+      </div>
+
+      <div class="form-group">
+        <label>केंद्र खुला होने का संदेश</label>
+        <input type="text" name="center_open_text" class="form-control" value="{{ cfg.center_open_text }}">
+      </div>
+      <div class="form-group">
+        <label>केंद्र बंद होने का संदेश</label>
+        <input type="text" name="center_closed_text" class="form-control" value="{{ cfg.center_closed_text }}">
+      </div>
+
+      <div class="form-group">
+        <label>केंद्र लोगो / फोटो अपलोड (स्थायी डेटाबेस सेव)</label>
+        <input type="file" accept="image/*" class="form-control" onchange="encodeImgToInput(this, 'profileImgData')">
+        <input type="hidden" name="profile_image" id="profileImgData" value="{{ cfg.profile_image }}">
+      </div>
+    </div>
+
+    <!-- Master ON/OFF Switches -->
+    <div style="display:flex; flex-wrap:wrap; gap:14px; margin:12px 0; padding:10px; background:#f8fafc; border-radius:8px; font-size:0.84rem; font-weight:600;">
+      <label><input type="checkbox" name="center_status_show" value="1" {% if cfg.center_status_show == '1' %}checked{% endif %}> केंद्र स्टेटस पट्टी दिखाएं</label>
+      <label style="color:#15803d;"><input type="checkbox" name="center_is_open" value="1" {% if cfg.center_is_open == '1' %}checked{% endif %}> 🟢 केंद्र अभी खुला है (Uncheck = बंद है)</label>
+      <label><input type="checkbox" name="banner_show" value="1" {% if cfg.banner_show == '1' %}checked{% endif %}> मुख्य बैनर दिखाएं</label>
+      <label><input type="checkbox" name="banner_scroll_enabled" value="1" {% if cfg.banner_scroll_enabled == '1' %}checked{% endif %}> मुख्य बैनर 1-लाइन स्क्रॉल</label>
+      <label><input type="checkbox" name="notice_show" value="1" {% if cfg.notice_show == '1' %}checked{% endif %}> नोटिस पट्टी दिखाएं</label>
+      <label><input type="checkbox" name="notice_scroll_enabled" value="1" {% if cfg.notice_scroll_enabled == '1' %}checked{% endif %}> नोटिस 1-लाइन स्क्रॉल</label>
+      <label><input type="checkbox" name="all_scroll_enabled" value="1" {% if cfg.all_scroll_enabled == '1' %}checked{% endif %}> सभी सेवाएँ स्क्रॉल बॉक्स</label>
+      <label><input type="checkbox" name="recent_enabled" value="1" {% if cfg.recent_enabled == '1' %}checked{% endif %}> Recent Used सेक्शन दिखाएं</label>
+      <label><input type="checkbox" name="recent_auto_slide" value="1" {% if cfg.recent_auto_slide == '1' %}checked{% endif %}> Recent Used अपने आप दाएँ-बाएँ चले</label>
+      <label><input type="checkbox" name="recent_tabs_enabled" value="1" {% if cfg.recent_tabs_enabled == '1' %}checked{% endif %}> Recent Used 24h/7d/28d बटन</label>
+      <label><input type="checkbox" name="whatsapp_docs_enabled" value="1" {% if cfg.whatsapp_docs_enabled == '1' %}checked{% endif %}> 📋 कागज WhatsApp पर भेजें बटन</label>
+      <label><input type="checkbox" name="order_from_us_enabled" value="1" {% if cfg.order_from_us_enabled == '1' %}checked{% endif %}> 💬 "हमसे बनवाएँ" WhatsApp बटन</label>
+      <label><input type="checkbox" name="quick_desk_show" value="1" {% if cfg.quick_desk_show == '1' %}checked{% endif %}> घर बैठे कागज भेजने का बॉक्स</label>
+      <label><input type="checkbox" name="helpline_show" value="1" {% if cfg.helpline_show == '1' %}checked{% endif %}> आपातकालीन हेल्पलाइन बॉक्स</label>
+      <label><input type="checkbox" name="reviews_show" value="1" {% if cfg.reviews_show == '1' %}checked{% endif %}> ग्राहक राय / रेटिंग सेक्शन</label>
+      <label style="color:#b91c1c;"><input type="checkbox" name="public_forgot_enabled" value="1" {% if cfg.public_forgot_enabled == '1' %}checked{% endif %}> Public Forgot Password चालू रखें</label>
+    </div>
+
+    <button type="submit" class="btn-primary">💾 सभी सेटिंग्स सेव करें</button>
+  </form>
+</div>
+
+<!-- 2. Add / Edit Service -->
+<div class="section-card" id="serviceFormCard">
+  <div class="section-title" style="margin-bottom:10px;" id="svcFormHeading">➕ नई सेवा जोड़ें / पुरानी सेवा एडिट करें</div>
+  <form method="POST" action="{{ url_for('admin_save_service') }}">
+    <input type="hidden" name="service_id" id="edit_service_id">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>क्रम संख्या (1, 2, 3...) *</label>
+        <input type="number" name="sort_order" id="edit_sort_order" class="form-control" value="{{ services|length + 1 }}" required>
+      </div>
+      <div class="form-group">
+        <label>सेवा का नाम *</label>
+        <input type="text" name="title" id="edit_title" class="form-control" required placeholder="जैसे: आय प्रमाण पत्र">
+      </div>
+      <div class="form-group">
+        <label>छोटा विवरण (Subtitle)</label>
+        <input type="text" name="subtitle" id="edit_subtitle" class="form-control" placeholder="RTPS बिहार आवेदन लिंक">
+      </div>
+      <div class="form-group">
+        <label>आधिकारिक वेबसाइट लिंक (URL) *</label>
+        <input type="url" name="url" id="edit_url" class="form-control" required placeholder="https://...">
+      </div>
+      <div class="form-group">
+        <label>श्रेणी (Category)</label>
+        <input type="text" name="category" id="edit_category" class="form-control" value="प्रमाण पत्र (RTPS)">
+      </div>
+      <div class="form-group">
+        <label>आइकन (Emoji)</label>
+        <input type="text" name="icon" id="edit_icon" class="form-control" value="📄">
+      </div>
+      <div class="form-group">
+        <label>Most Popular Boost नंबर</label>
+        <input type="number" name="boost_clicks" id="edit_boost_clicks" class="form-control" value="0">
+      </div>
+      <div class="form-group">
+        <label>अनुमानित सेवा शुल्क (वैकल्पिक)</label>
+        <input type="text" name="service_fee" id="edit_service_fee" class="form-control" placeholder="जैसे: ₹50">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>जरूरी कागजात (Required Documents — ग्राहक WhatsApp पर भेजने हेतु)</label>
+        <input type="text" name="required_docs" id="edit_required_docs" class="form-control" placeholder="जैसे: आधार कार्ड, पासपोर्ट साइज फोटो, स्व-घोषणा पत्र, मोबाइल नंबर">
+      </div>
+    </div>
+    <div style="display:flex; gap:14px; margin:10px 0; font-size:0.84rem; font-weight:600;">
+      <label><input type="checkbox" name="show_whatsapp_order" id="edit_show_wa" value="1" checked> इस सेवा पर "💬 हमसे बनवाएँ" WhatsApp बटन दिखाएं</label>
+      <label><input type="checkbox" name="is_active" id="edit_is_active" value="1" checked> सेवा चालू रखें (Active)</label>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="submit" class="btn-primary">💾 सेवा सेव करें</button>
+      <button type="button" class="btn-secondary" onclick="resetServiceForm()">नया फॉर्म रीसेट</button>
+    </div>
+  </form>
+
+  <div class="table-wrap" style="margin-top:14px;">
+    <table>
+      <thead>
+        <tr><th>क्रम</th><th>सेवा</th><th>जरूरी कागजात</th><th>Boost / Clicks</th><th>WhatsApp बटन</th><th>एक्शन</th></tr>
+      </thead>
+      <tbody>
+        {% for s in services %}
+        <tr>
+          <td><strong>#{{ s.sort_order }}</strong></td>
+          <td>{{ s.icon }} <strong>{{ s.title }}</strong><br><small>{{ s.category }}</small></td>
+          <td><small>{{ s.required_docs or '-' }}</small></td>
+          <td>Boost: {{ s.boost_clicks }} | Real: {{ s.real_clicks }}</td>
+          <td>{% if s.show_whatsapp_order == 1 %}🟢 दिख रहा है{% else %}⚪ छिपा है{% endif %}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn-secondary"
+              onclick="fillEditService({{ s.id }}, {{ s.sort_order }}, '{{ s.title|e }}', '{{ s.subtitle|e }}', '{{ s.url|e }}', '{{ s.category|e }}', '{{ s.icon|e }}', {{ s.boost_clicks }}, '{{ s.service_fee|e }}', '{{ s.required_docs|e }}', {{ s.show_whatsapp_order }}, {{ s.is_active }})">✏️ Edit</button>
+            <form method="POST" action="{{ url_for('admin_delete_service', sid=s.id) }}" style="display:inline;" onsubmit="return confirm('इस सेवा को हटाएं?')">
+              <button type="submit" class="btn-danger">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 3. Banner & Notice Management -->
+<div class="section-card">
+  <div class="section-title" style="margin-bottom:10px;">🖼️ मुख्य बैनर व नोटिस बोर्ड प्रबंधन (सिर्फ फोटो बैनर + Edit सुविधा)</div>
+  <form method="POST" action="{{ url_for('admin_save_banner') }}" style="margin-bottom:12px;">
+    <input type="hidden" name="banner_id" id="edit_banner_id">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>बैनर चलता हुआ टेक्स्ट (केवल फोटो लगाना हो तो खाली छोड़ दें)</label>
+        <input type="text" name="text_content" id="edit_banner_text" class="form-control" placeholder="1 लाइन विज्ञापन टेक्स्ट...">
+      </div>
+      <div class="form-group">
+        <label>बैनर फोटो अपलोड (सीधे डेटाबेस में सेव होगी)</label>
+        <input type="file" accept="image/*" class="form-control" onchange="encodeImgToInput(this, 'edit_banner_img')">
+        <input type="hidden" name="image_data" id="edit_banner_img">
+      </div>
+      <div class="form-group">
+        <label>क्लिक लिंक (वैकल्पिक)</label>
+        <input type="url" name="link_url" id="edit_banner_link" class="form-control" placeholder="https://...">
+      </div>
+    </div>
+    <label style="display:inline-block; margin:8px 0; font-size:0.84rem;"><input type="checkbox" name="is_active" id="edit_banner_active" value="1" checked> बैनर चालू रखें</label><br>
+    <button type="submit" class="btn-primary">💾 बैनर सेव करें</button>
+    <button type="button" class="btn-secondary" onclick="document.getElementById('edit_banner_id').value='';document.getElementById('edit_banner_text').value='';document.getElementById('edit_banner_img').value='';">रीसेट</button>
+  </form>
+
+  <div class="table-wrap" style="margin-bottom:16px;">
+    <table>
+      <thead><tr><th>बैनर</th><th>फोटो</th><th>Views / Clicks</th><th>एक्शन</th></tr></thead>
+      <tbody>
+        {% for b in banners %}
+        <tr>
+          <td>{{ b.text_content or '(केवल फोटो बैनर)' }}</td>
+          <td>{% if b.image_data %}<img src="{{ b.image_data }}" style="height:36px;border-radius:4px;">{% else %}-{% endif %}</td>
+          <td>{{ b.views_count }} / {{ b.clicks_count }}</td>
+          <td>
+            <button type="button" class="btn-secondary" onclick="editBanner({{ b.id }}, '{{ b.text_content|e }}', '{{ b.link_url|e }}', {{ b.is_active }})">✏️ Edit</button>
+            <form method="POST" action="{{ url_for('admin_delete_banner', bid=b.id) }}" style="display:inline;">
+              <button type="submit" class="btn-danger">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <hr style="margin:12px 0; border:none; border-top:1px solid #e2e8f0;">
+
+  <form method="POST" action="{{ url_for('admin_save_notice') }}" style="margin-bottom:10px;">
+    <input type="hidden" name="notice_id" id="edit_notice_id">
+    <div class="form-grid">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>नोटिस पट्टी टेक्स्ट (1 लाइन में दाएँ से बाएँ चलेगा)</label>
+        <input type="text" name="text_content" id="edit_notice_text" class="form-control" required placeholder="सूचना लिखें...">
+      </div>
+    </div>
+    <label style="display:inline-block; margin:6px 0; font-size:0.84rem;"><input type="checkbox" name="is_active" id="edit_notice_active" value="1" checked> नोटिस चालू रखें</label><br>
+    <button type="submit" class="btn-primary">💾 नोटिस सेव करें</button>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>नोटिस</th><th>Views / Clicks</th><th>एक्शन</th></tr></thead>
+      <tbody>
+        {% for n in notices %}
+        <tr>
+          <td>{{ n.text_content }}</td>
+          <td>{{ n.views_count }} / {{ n.clicks_count }}</td>
+          <td>
+            <button type="button" class="btn-secondary" onclick="document.getElementById('edit_notice_id').value='{{ n.id }}';document.getElementById('edit_notice_text').value='{{ n.text_content|e }}';">✏️ Edit</button>
+            <form method="POST" action="{{ url_for('admin_delete_notice', nid=n.id) }}" style="display:inline;">
+              <button type="submit" class="btn-danger">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 4. Member Management & Password Reset -->
+<div class="section-card">
+  <div class="section-title" style="margin-bottom:10px;">👥 रजिस्टर्ड सदस्य / ग्राहक सूची ({{ members|length }})</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>नाम</th><th>मोबाइल नंबर</th><th>Gmail ID</th><th>स्थिति</th><th>पासवर्ड रीसेट (Admin)</th></tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        <tr>
+          <td><strong>{{ m.name }}</strong></td>
+          <td>{{ m.phone }}</td>
+          <td>{{ m.email or '-' }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_toggle_member', uid=m.id) }}">
+              <button type="submit" class="btn-secondary" style="background:{% if m.is_active == 1 %}#15803d{% else %}#b91c1c{% endif %};">
+                {% if m.is_active == 1 %}🟢 Active (बंद करें){% else %}🔴 Inactive (चालू करें){% endif %}
+              </button>
+            </form>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_reset_member_pass', uid=m.id) }}" style="display:flex; gap:4px;">
+              <input type="text" name="new_password" placeholder="नया पासवर्ड" class="form-control" style="padding:4px 6px; width:110px;" required>
+              <button type="submit" class="btn-primary" style="padding:4px 8px;">सेट करें</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 5. Emergency Helpline Management -->
+<div class="section-card">
+  <div class="section-title" style="margin-bottom:10px;">🚨 आपातकालीन हेल्पलाइन नंबर जोड़ें / बदलें</div>
+  <form method="POST" action="{{ url_for('admin_save_helpline') }}" class="form-grid" style="margin-bottom:10px;">
+    <input type="hidden" name="helpline_id" id="edit_hl_id">
+    <div class="form-group">
+      <label>हेल्पलाइन नाम</label>
+      <input type="text" name="title" id="edit_hl_title" class="form-control" required placeholder="जैसे: पुलिस आपातकालीन">
+    </div>
+    <div class="form-group">
+      <label>नंबर</label>
+      <input type="text" name="number" id="edit_hl_num" class="form-control" required placeholder="जैसे: 112">
+    </div>
+    <div class="form-group">
+      <label>आइकन</label>
+      <input type="text" name="icon" id="edit_hl_icon" class="form-control" value="📞">
+    </div>
+    <div class="form-group">
+      <label>क्रम</label>
+      <input type="number" name="sort_order" id="edit_hl_order" class="form-control" value="1">
+    </div>
+    <div class="form-group" style="justify-content:flex-end;">
+      <label><input type="checkbox" name="is_active" value="1" checked> चालू रखें</label>
+      <button type="submit" class="btn-primary">सेव करें</button>
+    </div>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>हेल्पलाइन</th><th>नंबर</th><th>एक्शन</th></tr></thead>
+      <tbody>
+        {% for h in helplines %}
+        <tr>
+          <td>{{ h.icon }} {{ h.title }}</td>
+          <td><strong>{{ h.number }}</strong></td>
+          <td>
+            <button type="button" class="btn-secondary" onclick="document.getElementById('edit_hl_id').value='{{ h.id }}';document.getElementById('edit_hl_title').value='{{ h.title|e }}';document.getElementById('edit_hl_num').value='{{ h.number|e }}';document.getElementById('edit_hl_icon').value='{{ h.icon|e }}';document.getElementById('edit_hl_order').value='{{ h.sort_order }}';">✏️ Edit</button>
+            <form method="POST" action="{{ url_for('admin_delete_helpline', hid=h.id) }}" style="display:inline;">
+              <button type="submit" class="btn-danger">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 6. Customer Reviews Moderation -->
+<div class="section-card">
+  <div class="section-title" style="margin-bottom:10px;">⭐ ग्राहक राय अप्रूवल (Reviews)</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>नाम व गाँव</th><th>रेटिंग</th><th>राय</th><th>स्थिति / एक्शन</th></tr></thead>
+      <tbody>
+        {% for r in reviews %}
+        <tr>
+          <td>{{ r.customer_name }} ({{ r.village }})</td>
+          <td>{{ r.rating }} ★</td>
+          <td>{{ r.comment }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_approve_review', rid=r.id) }}" style="display:inline;">
+              <button type="submit" class="btn-secondary" style="background:{% if r.is_approved == 1 %}#15803d{% else %}#d97706{% endif %};">
+                {% if r.is_approved == 1 %}✅ Approved{% else %}⏳ Approve करें{% endif %}
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('admin_delete_review', rid=r.id) }}" style="display:inline;">
+              <button type="submit" class="btn-danger">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 7. Permanent Backup & Restore -->
+<div class="section-card" style="background:#f0fdfa; border-color:#99f6e4;">
+  <div class="section-title" style="margin-bottom:8px;">🛡️ स्थायी बैकअप और रिस्टोर (फोटो व डेटा कभी न उड़े)</div>
+  <p style="font-size:0.84rem; color:#334155; margin-bottom:10px;">
+    आपकी सभी फोटो (लोगो, बैनर) सीधे डेटाबेस में सेव होती हैं। नीचे से 1 क्लिक में पूरा बैकअप डाउनलोड करें या वापस अपलोड करें।
+    (Render पर स्थायी डेटा के लिए Environment में फ्री <code>DATABASE_URL</code> भी जोड़ सकते हैं।)
+  </p>
+  <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+    <a href="{{ url_for('admin_backup_download') }}" class="btn-primary" style="text-decoration:none;">⬇️ 1-क्लिक Full Backup डाउनलोड (.json)</a>
+    <form method="POST" action="{{ url_for('admin_backup_restore') }}" enctype="multipart/form-data" style="display:flex; gap:6px; align-items:center;">
+      <input type="file" name="backup_file" accept=".json" class="form-control" required>
+      <button type="submit" class="btn-secondary">⬆️ Backup Restore करें</button>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleAnalyticsDetail(id) {
+    ['viewsDetail', 'servicesDetail', 'adsDetail'].forEach(x => {
+      const el = document.getElementById(x);
+      if (x === id) {
+        el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+      } else {
+        el.style.display = 'none';
+      }
+    });
+  }
+
+  function encodeImgToInput(fileInput, targetInputId) {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      document.getElementById(targetInputId).value = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function fillEditService(id, order, title, sub, url, cat, icon, boost, fee, docs, showWa, active) {
+    document.getElementById('svcFormHeading').innerText = "✏️ सेवा एडिट करें: " + title;
+    document.getElementById('edit_service_id').value = id;
+    document.getElementById('edit_sort_order').value = order;
+    document.getElementById('edit_title').value = title;
+    document.getElementById('edit_subtitle').value = sub;
+    document.getElementById('edit_url').value = url;
+    document.getElementById('edit_category').value = cat;
+    document.getElementById('edit_icon').value = icon;
+    document.getElementById('edit_boost_clicks').value = boost;
+    document.getElementById('edit_service_fee').value = fee;
+    document.getElementById('edit_required_docs').value = docs;
+    document.getElementById('edit_show_wa').checked = (Number(showWa) === 1);
+    document.getElementById('edit_is_active').checked = (Number(active) === 1);
+    document.getElementById('serviceFormCard').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function resetServiceForm() {
+    document.getElementById('svcFormHeading').innerText = "➕ नई सेवा जोड़ें";
+    document.getElementById('edit_service_id').value = "";
+    document.getElementById('edit_title').value = "";
+    document.getElementById('edit_subtitle').value = "";
+    document.getElementById('edit_url').value = "";
+    document.getElementById('edit_required_docs').value = "";
+    document.getElementById('edit_service_fee').value = "";
+  }
+
+  function editBanner(id, text, link, active) {
+    document.getElementById('edit_banner_id').value = id;
+    document.getElementById('edit_banner_text').value = text;
+    document.getElementById('edit_banner_link').value = link;
+    document.getElementById('edit_banner_active').checked = (Number(active) === 1);
+  }
+</script>
+{% endblock %}
