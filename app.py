@@ -1,5 +1,6 @@
 import os
 import json
+import base64
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -92,31 +93,31 @@ DEFAULT_SETTINGS = {
     "action_btn_text": "SDP खोलें →",
     "mobile_cols": "2",
     "desktop_cols": "4",
-    "popular_layout": "grid",       # grid or slider
-    "popular_slider_cols": "3",     # 3 to 10
-    "popular_limit": "12",          # 4 to 20
-    "recent_layout": "slider",      # grid or slider (default slider right-to-left)
-    "recent_slider_cols": "3",      # 3 to 10
-    "recent_limit": "12",           # 4 to 20
-    "recent_auto_slide": "1",       # auto right-to-left smooth slide
+    "popular_layout": "grid",
+    "popular_slider_cols": "3",
+    "popular_limit": "12",
+    "recent_layout": "slider",
+    "recent_slider_cols": "3",
+    "recent_limit": "12",
+    "recent_auto_slide": "0",
     "all_layout": "grid",
-    "all_slider_cols": "4",         # 3 to 10
-    "all_scroll_rows": "4",         # 3 to 10 rows exact fixed window
+    "all_slider_cols": "4",
+    "all_scroll_rows": "4",
     "all_scroll_enabled": "1",
     "banner_show": "1",
-    "banner_height": "slim",        # slim, medium, normal
+    "banner_height": "slim",
     "banner_scroll_enabled": "1",
-    "banner_scroll_speed": "22",    # seconds (lower = faster)
+    "banner_scroll_speed": "22",
     "notice_show": "1",
-    "notice_height": "slim",        # slim, medium, normal
+    "notice_height": "slim",
     "notice_scroll_enabled": "1",
     "notice_scroll_speed": "20",
     "recent_enabled": "1",
-    "recent_default_range": "24h",  # 24h, 7d, 28d
+    "recent_default_range": "24h",
     "recent_tabs_enabled": "1",
-    "public_forgot_enabled": "0",   # Default OFF as requested
-    "whatsapp_docs_enabled": "1",   # Customer WhatsApp required docs button
-    "order_from_us_enabled": "1",   # "हमसे बनवाएँ (WhatsApp)" global switch
+    "public_forgot_enabled": "0",
+    "whatsapp_docs_enabled": "1",
+    "order_from_us_enabled": "1",
     "center_status_show": "1",
     "center_is_open": "1",
     "center_open_text": "🟢 केंद्र अभी खुला है (सुबह 9:00 से शाम 7:00 बजे तक) — ढ़ाढ़वा पंचायत",
@@ -355,7 +356,7 @@ def admin_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         if session.get("role") != "admin":
-            flash("कृपया पहले Admin लॉगिन करें।", "error")
+            flash("कृपया पहले लॉगिन करें।", "error")
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return decorated
@@ -596,7 +597,7 @@ def login():
                 flash(f"स्वागत है, {user['name']}!", "success")
                 return redirect(url_for("admin_panel") if user["role"] == "admin" else url_for("home"))
             db.close()
-            flash("गलत मोबाइल नंबर / ID या पासवर्ड!", "error")
+            flash("गलत मोबाइल नंबर या पासवर्ड!", "error")
             return redirect(url_for("login"))
 
         elif action == "register":
@@ -1069,6 +1070,55 @@ def admin_backup_restore():
     except Exception as e:
         flash(f"बैकअप फाइल पढ़ने में त्रुटि: {e}", "error")
     return redirect(url_for("admin_panel"))
+
+
+@app.route("/app-icon.png")
+def dynamic_app_icon():
+    settings = get_settings()
+    img_data = (settings.get("profile_image") or "").strip()
+    if img_data.startswith("data:image") and "," in img_data:
+        try:
+            header, b64_str = img_data.split(",", 1)
+            mime = header.split(";")[0].replace("data:", "") or "image/png"
+            raw_bytes = base64.b64decode(b64_str)
+            return Response(raw_bytes, mimetype=mime)
+        except Exception:
+            pass
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="110" fill="#0f172a"/>
+      <circle cx="256" cy="256" r="210" fill="#f59e0b"/>
+      <text x="256" y="290" font-family="sans-serif" font-size="145" font-weight="900" fill="#0f172a" text-anchor="middle">SDP</text>
+    </svg>"""
+    return Response(svg, mimetype="image/svg+xml")
+
+
+@app.route("/manifest.json")
+def dynamic_manifest():
+    settings = get_settings()
+    short_name = f"{settings.get('brand_short', 'SDP')} Seva"
+    manifest = {
+        "name": settings.get("site_title", "संदीप डिजिटल सेवा केंद्र"),
+        "short_name": short_name,
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#f4f6f9",
+        "theme_color": "#0f172a",
+        "icons": [
+            {
+                "src": "/app-icon.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any maskable"
+            },
+            {
+                "src": "/app-icon.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable"
+            }
+        ]
+    }
+    return Response(json.dumps(manifest, ensure_ascii=False), mimetype="application/manifest+json")
 
 
 if __name__ == "__main__":
