@@ -1,6 +1,7 @@
 import os
 import json
 import base64
+import random
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -108,16 +109,22 @@ DEFAULT_SETTINGS = {
     "banner_height": "slim",
     "banner_scroll_enabled": "1",
     "banner_scroll_speed": "22",
+    "banner_slide_enabled": "1",
     "notice_show": "1",
     "notice_height": "slim",
     "notice_scroll_enabled": "1",
     "notice_scroll_speed": "20",
+    "notice_lines": "1",
     "recent_enabled": "1",
     "recent_default_range": "24h",
     "recent_tabs_enabled": "1",
     "public_forgot_enabled": "0",
     "whatsapp_docs_enabled": "1",
     "order_from_us_enabled": "1",
+    "portal_share_enabled": "1",
+    "maintenance_mode": "0",
+    "maintenance_title": "🚧 वेबसाइट पर नया अपडेट चल रहा है",
+    "maintenance_message": "संदीप डिजिटल सेवा केंद्र (ढ़ाढ़वा पंचायत) की वेबसाइट को और बेहतर बनाया जा रहा है। कृपया थोड़ी देर बाद पुनः देखें। ज़रूरी काम के लिए WhatsApp करें: 9798609313",
     "center_status_show": "1",
     "center_is_open": "1",
     "center_open_text": "🟢 केंद्र अभी खुला है (सुबह 9:00 से शाम 7:00 बजे तक) — ढ़ाढ़वा पंचायत",
@@ -435,6 +442,30 @@ def inject_globals():
     }
 
 
+@app.before_request
+def check_maintenance_mode():
+    # Allow static files, icons, manifest, login/logout, and admin routes
+    allowed_paths = ("/static/", "/login", "/logout", "/app-icon.png", "/manifest.json")
+    if any(request.path.startswith(p) for p in allowed_paths) or request.path.startswith("/admin"):
+        return None
+
+    settings = get_settings()
+    if settings.get("maintenance_mode") == "1":
+        # Allow admin or approved/active logged-in users
+        uid = session.get("user_id")
+        role = session.get("role")
+        if role == "admin":
+            return None
+        if uid:
+            db = get_db()
+            u = db.fetchone("SELECT is_active FROM users WHERE id = ?", (uid,))
+            db.close()
+            if u and int(u.get("is_active", 0)) == 1:
+                return None
+        return render_template("maintenance.html", cfg=settings), 503
+    return None
+
+
 @app.route("/")
 def home():
     settings = get_settings()
@@ -456,9 +487,24 @@ def home():
         db.execute("INSERT INTO visitor_logs (visitor_key, visit_date) VALUES (?, ?)", (v_key, t_str))
 
     banners = db.fetchall("SELECT * FROM banners WHERE is_active = 1 ORDER BY id DESC")
+    banner_start_idx = 0
     if banners and settings.get("banner_show") == "1":
-        for b in banners:
-            db.execute("UPDATE banners SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?", (b["id"],))
+        # Rotate starting banner across refreshes / new visitors for equal views
+        if settings.get("banner_slide_enabled", "1") == "1" and len(banners) > 1:
+            last_idx = session.get("last_banner_idx")
+            if last_idx is None:
+                # Pick least-viewed banner for new visitors to ensure equal exposure
+                min_views = min(int(b.get("views_count") or 0) for b in banners)
+                least_indices = [i for i, b in enumerate(banners) if int(b.get("views_count") or 0) == min_views]
+                banner_start_idx = random.choice(least_indices)
+            else:
+                banner_start_idx = (int(last_idx) + 1) % len(banners)
+            session["last_banner_idx"] = banner_start_idx
+            # Count view for the displayed starting banner (others counted on slide)
+            db.execute("UPDATE banners SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?", (banners[banner_start_idx]["id"],))
+        else:
+            for b in banners:
+                db.execute("UPDATE banners SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?", (b["id"],))
 
     notices = db.fetchall("SELECT * FROM notices WHERE is_active = 1 ORDER BY id DESC")
     if notices and settings.get("notice_show") == "1":
@@ -500,6 +546,7 @@ def home():
         recent_services=recent_services,
         categories=categories,
         banners=banners,
+        banner_start_idx=banner_start_idx,
         notices=notices,
         helplines=helplines,
         reviews=reviews,
@@ -518,6 +565,18 @@ def api_service_click(service_id):
             (service_id, today_str(), now_ist().strftime("%Y-%m-%d %H:%M:%S"))
         )
         db.commit()
+    db.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/ad-view/<ad_type>/<int:ad_id>", methods=["POST"])
+def api_ad_view(ad_type, ad_id):
+    db = get_db()
+    if ad_type == "banner":
+        db.execute("UPDATE banners SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?", (ad_id,))
+    elif ad_type == "notice":
+        db.execute("UPDATE notices SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?", (ad_id,))
+    db.commit()
     db.close()
     return jsonify({"ok": True})
 
@@ -585,9 +644,9 @@ def login():
             password = request.form.get("password", "").strip()
             user = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
             if user and check_password_hash(user["password_hash"], password):
-                if int(user.get("is_active", 1)) != 1 and user.get("role") != "admin":
+                if int(user.get("is_active", 0)) != 1 and user.get("role") != "admin":
                     db.close()
-                    flash("आपका खाता निष्क्रिय (Inactive) है। कृपया संदीप डिजिटल सेवा केंद्र से संपर्क करें।", "error")
+                    flash("आपका खाता अभी एडमिन अप्रूवल की प्रतीक्षा में है या निष्क्रिय है। कृपया संदीप डिजिटल सेवा केंद्र से संपर्क करें।", "error")
                     return redirect(url_for("login"))
                 session["user_id"] = user["id"]
                 session["user_name"] = user["name"]
@@ -614,19 +673,15 @@ def login():
                 db.close()
                 flash("यह मोबाइल नंबर पहले से रजिस्टर है। कृपया लॉगिन करें।", "error")
                 return redirect(url_for("login"))
+            # Manual admin approval required (is_active = 0 by default)
             db.execute(
-                "INSERT INTO users (name, phone, email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, ?, 'member', 1, ?)",
+                "INSERT INTO users (name, phone, email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, ?, 'member', 0, ?)",
                 (name, phone, email, generate_password_hash(password), now_ist().strftime("%Y-%m-%d %H:%M"))
             )
             db.commit()
-            user = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
-            session["user_id"] = user["id"]
-            session["user_name"] = user["name"]
-            session["user_phone"] = user["phone"]
-            session["role"] = user["role"]
             db.close()
-            flash("रजिस्ट्रेशन सफल रहा! अब आप लॉगिन हैं।", "success")
-            return redirect(url_for("home"))
+            flash("रजिस्ट्रेशन अनुरोध प्राप्त हुआ! एडमिन (संदीप कुमार) द्वारा अप्रूव होने के बाद आप लॉगिन कर सकेंगे।", "success")
+            return redirect(url_for("login"))
 
         elif action == "forgot":
             if settings.get("public_forgot_enabled") != "1":
@@ -742,10 +797,11 @@ def admin_panel():
 @admin_required
 def admin_save_settings():
     checkbox_keys = [
-        "all_scroll_enabled", "banner_show", "banner_scroll_enabled",
+        "all_scroll_enabled", "banner_show", "banner_scroll_enabled", "banner_slide_enabled",
         "notice_show", "notice_scroll_enabled", "recent_enabled",
         "recent_tabs_enabled", "recent_auto_slide", "public_forgot_enabled",
-        "whatsapp_docs_enabled", "order_from_us_enabled", "center_status_show",
+        "whatsapp_docs_enabled", "order_from_us_enabled", "portal_share_enabled",
+        "maintenance_mode", "center_status_show",
         "center_is_open", "helpline_show", "reviews_show", "quick_desk_show"
     ]
     for k in DEFAULT_SETTINGS.keys():
@@ -1062,7 +1118,7 @@ def admin_backup_restore():
                 ex = db.fetchone("SELECT id FROM users WHERE phone = ?", (u.get("phone"),))
                 if not ex:
                     db.execute("INSERT INTO users (name, phone, email, password_hash, role, is_active, created_at) VALUES (?, ?, ?, ?, 'member', ?, ?)",
-                               (u.get("name"), u.get("phone"), u.get("email", ""), u.get("password_hash"), u.get("is_active", 1), u.get("created_at", today_str())))
+                               (u.get("name"), u.get("phone"), u.get("email", ""), u.get("password_hash"), u.get("is_active", 0), u.get("created_at", today_str())))
 
         db.commit()
         db.close()
