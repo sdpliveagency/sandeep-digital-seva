@@ -19,11 +19,13 @@
     <div class="container">
       <div class="topbar-inner">
         <div class="brand-wrap">
-          {% if cfg.profile_image %}
-            <img src="{{ cfg.profile_image }}" alt="Logo" class="brand-avatar">
-          {% else %}
-            <span class="brand-badge">{{ cfg.brand_short }}</span>
-          {% endif %}
+          <span id="secretBrandTrigger" onclick="handleSecretBrandTap()" style="cursor:pointer; user-select:none; display:inline-flex; align-items:center;">
+            {% if cfg.profile_image %}
+              <img src="{{ cfg.profile_image }}" alt="Logo" class="brand-avatar">
+            {% else %}
+              <span class="brand-badge">{{ cfg.brand_short }}</span>
+            {% endif %}
+          </span>
           <div>
             <div class="brand-title">{{ cfg.site_title }}</div>
             <div class="brand-sub">{{ cfg.site_subtitle }}</div>
@@ -62,6 +64,28 @@
     {% block content %}{% endblock %}
   </main>
 
+  <!-- 5-Tap Secret Control Modal -->
+  <div class="modal-backdrop" id="secretAdminModal">
+    <div class="modal-card">
+      <h3 style="margin-bottom:10px;">🔐 केंद्र संचालक लॉगिन ({{ cfg.brand_short }})</h3>
+      <form method="POST" action="{{ url_for('login') }}">
+        <input type="hidden" name="action" value="login">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>मोबाइल नंबर / ID</label>
+          <input type="text" name="phone" class="form-control" required placeholder="अपना नंबर डालें">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>पासवर्ड</label>
+          <input type="password" name="password" class="form-control" required placeholder="पासवर्ड डालें">
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" class="btn-secondary" onclick="closeSecretModal()">बंद करें</button>
+          <button type="submit" class="btn-primary">प्रवेश करें</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   {% if current_user_name %}
   <div class="modal-backdrop" id="changePassModal">
     <div class="modal-card">
@@ -97,6 +121,26 @@
       currentScale = Math.max(0.85, Math.min(1.35, currentScale + delta));
       localStorage.setItem('sdp_font_scale', currentScale.toFixed(2));
       document.documentElement.style.setProperty('--font-scale', currentScale.toFixed(2));
+    }
+
+    // 5-Tap Secret Trigger on SDP Logo/Badge
+    let brandTapCount = 0;
+    let brandTapTimer = null;
+    function handleSecretBrandTap() {
+      brandTapCount++;
+      clearTimeout(brandTapTimer);
+      if (brandTapCount >= 5) {
+        brandTapCount = 0;
+        const sm = document.getElementById('secretAdminModal');
+        if (sm) sm.classList.add('open');
+      } else {
+        brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 1800);
+      }
+    }
+
+    function closeSecretModal() {
+      const sm = document.getElementById('secretAdminModal');
+      if (sm) sm.classList.remove('open');
     }
 
     function openPassModal() {
